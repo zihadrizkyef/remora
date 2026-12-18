@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#1E3A8A"/></linearGradient>
+<linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E0F2FE"/><stop offset=".55" stop-color="#7DD3FC"/><stop offset="1" stop-color="#38BDF8"/></linearGradient>
+<linearGradient id="fin" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#38BDF8"/><stop offset="1" stop-color="#0EA5E9"/></linearGradient>
+<linearGradient id="disc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDBA74"/><stop offset="1" stop-color="#F97316"/></linearGradient>
+<radialGradient id="glow" cx=".5" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><clipPath id="t"><rect width="1024" height="1024" rx="228"/></clipPath></defs><g clip-path="url(#t)"><rect width="1024" height="1024" fill="url(#bg)"/><rect width="1024" height="1024" fill="url(#glow)"/>
+<path d="M0 820 Q256 760 512 820 T1024 820 V1024 H0Z" fill="#0B1F5C" opacity=".35"/>
+<path d="M0 880 Q256 830 512 880 T1024 880 V1024 H0Z" fill="#0B1F5C" opacity=".45"/>
+<!-- ekor -->
+<path d="M760 520 C830 470 880 400 930 360 C945 450 945 590 930 680 C880 640 830 580 760 540Z" fill="url(#fin)" stroke="#0E7490" stroke-width="0"/>
+<!-- sirip bawah -->
+<path d="M470 700 C500 790 580 820 640 790 C610 760 590 730 580 690Z" fill="url(#fin)"/>
+<!-- badan -->
+<path d="M190 560 C190 420 330 340 520 340 C680 340 780 430 820 530 C780 640 680 720 520 720 C330 720 190 680 190 560Z" fill="url(#body)"/>
+<!-- perut -->
+<path d="M230 600 C300 690 420 705 520 705 C640 705 740 670 800 580 C760 650 650 690 520 690 C400 690 290 670 230 600Z" fill="#fff" opacity=".55"/>
+<!-- cakram penghisap di kepala -->
+<g transform="rotate(-6 460 340)"><rect x="270" y="262" width="360" height="104" rx="52" fill="url(#disc)"/>
+<g stroke="#9A3412" stroke-width="16" stroke-linecap="round" opacity=".55"><path d="M340 286 H560"/><path d="M322 314 H578"/><path d="M340 342 H560"/></g>
+<path d="M300 280 Q450 262 600 280" stroke="#fff" stroke-opacity=".55" stroke-width="10" fill="none" stroke-linecap="round"/></g>
+<!-- mata -->
+<circle cx="335" cy="500" r="74" fill="#fff"/><circle cx="352" cy="505" r="44" fill="#0F172A"/><circle cx="368" cy="488" r="15" fill="#fff"/><circle cx="338" cy="522" r="7" fill="#fff"/>
+<!-- senyum & pipi -->
+<path d="M240 612 Q290 650 345 626" stroke="#0F172A" stroke-width="14" fill="none" stroke-linecap="round"/>
+<circle cx="250" cy="575" r="22" fill="#FB7185" opacity=".6"/>
+<!-- garis sisi -->
+<path d="M520 430 C600 450 680 490 730 520" stroke="#0EA5E9" stroke-width="14" fill="none" stroke-linecap="round" opacity=".6"/>
+</g></svg>
