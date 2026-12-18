@@ -195,7 +195,7 @@ export const TOOL_DEFS: ToolDef[] = [
   }),
 
   // -- JS & storage ---------------------------------------------------------------------------
-  def("evaluate_js", "Evaluate JavaScript in the page (MAIN world). GATED: disabled unless the user enables 'JS eval' in the popup.", "running script", {
+  def("evaluate_js", "Evaluate JavaScript in the page (MAIN world, sees page variables). GATED: disabled unless the user enables 'JS eval' in the popup. Fails on pages whose CSP forbids unsafe-eval.", "running script", {
     tabId,
     expression: z.string(),
     timeoutMs: z.number().int().positive().max(30_000).optional(),
@@ -228,9 +228,14 @@ export const TOOL_DEFS: ToolDef[] = [
   def("net_capture_start", "Start capturing network requests for a tab. GATED: needs 'Network capture' enabled in the popup.", "starting capture", {
     tabId,
     urlPattern: z.string().describe("Substring filter (optional)").optional(),
+    bodies: z
+      .boolean()
+      .describe("Also record fetch/XHR request+response bodies and headers (needs 'Capture body' in the popup; only requests after start, so reload to catch page-load calls)")
+      .optional(),
+    redact: z.boolean().describe("Redact Authorization/Cookie-style headers when bodies=true (default true)").optional(),
   }),
   def("net_capture_stop", "Stop capturing for a tab.", "stopping capture", { tabId }),
-  def("net_capture_get", "Get captured requests (method, url, status, timing).", "reading capture", {
+  def("net_capture_get", "Get captured requests (method, url, status, timing); when started with bodies=true also `bodies` with headers and payloads.", "reading capture", {
     tabId,
     clear: z.boolean().describe("Clear buffer after reading").optional(),
   }),

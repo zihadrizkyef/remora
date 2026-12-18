@@ -252,8 +252,6 @@ async function dispatch(method: string, params: P): Promise<unknown> {
       return waitFor(params);
 
     // -- JS (gated in background) ---------------------------------------------------------
-    case "evaluate":
-      return evaluateJs(params);
 
     // -- storage ----------------------------------------------------------------------------
     case "storage.get": {
@@ -323,34 +321,6 @@ async function waitFor(params: P): Promise<{ matched: string }> {
     await new Promise((r) => setTimeout(r, 250));
   }
   throw wireError("TIMEOUT", `wait_for timed out after ${timeoutMs}ms`);
-}
-
-/**
- * JS evaluation runs in the ISOLATED world (sees the DOM, not page JS
- * variables). This is a deliberate sandbox: full MAIN-world access would
- * need scripting.executeScript, which we keep off by default.
- */
-async function evaluateJs(params: P): Promise<{ value: unknown; type: string }> {
-  const expression = str(params.expression) ?? "";
-  const timeoutMs = Math.min(num(params.timeoutMs) ?? 10_000, 30_000);
-  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  let fn;
-  try {
-    fn = new AsyncFunction(`return (${expression});`);
-  } catch {
-    fn = new AsyncFunction(expression);
-  }
-  const value = await Promise.race([
-    fn(),
-    new Promise((_, reject) => setTimeout(() => reject(new Error("evaluate timed out")), timeoutMs)),
-  ]);
-  let json: unknown = null;
-  try {
-    json = JSON.parse(JSON.stringify(value) ?? "null");
-  } catch {
-    json = String(value);
-  }
-  return { value: json, type: typeof value };
 }
 
 void getByRef;

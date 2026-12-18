@@ -20,6 +20,8 @@ const shared = {
 
 await build({ ...shared, entryPoints: [join(root, "src/background.ts")], outfile: join(dist, "background.js") });
 await build({ ...shared, entryPoints: [join(root, "src/content.ts")], outfile: join(dist, "content.js") });
+await build({ ...shared, format: "iife", entryPoints: [join(root, "src/hook.ts")], outfile: join(dist, "hook.js") });
+await build({ ...shared, format: "iife", entryPoints: [join(root, "src/relay.ts")], outfile: join(dist, "relay.js") });
 await build({ ...shared, entryPoints: [join(root, "src/popup.ts")], outfile: join(dist, "popup.js") });
 
 cpSync(join(root, "manifest.json"), join(dist, "manifest.json"));

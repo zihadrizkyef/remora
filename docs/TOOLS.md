@@ -134,7 +134,7 @@ snapshot({}) → baca hasil
 
 | Tool | Argumen | Deskripsi |
 |---|---|---|
-| `evaluate_js` | `tabId?`, `expression`, `timeoutMs?` | Eval JS di ISOLATED world (akses DOM, bukan variabel page). **Default OFF** — aktifkan di popup. |
+| `evaluate_js` | `tabId?`, `expression`, `timeoutMs?` | Eval JS di MAIN world via `scripting.executeScript` (akses variabel page). Gagal di halaman yang CSP-nya melarang `unsafe-eval`. **Default OFF** — aktifkan di popup. |
 | `cookies_list` | `url?` | Cookies untuk situs yang terbuka di grup (tanpa `url` = semua tab grup; `url` lain ditolak `OUT_OF_GROUP`). |
 | `cookies_set` | `url`, `name`, `value`, `expirationDate?` | Set cookie, hanya untuk situs yang terbuka di grup. |
 | `cookies_clear` | `url?` | Hapus cookies situs di grup. |
@@ -145,7 +145,7 @@ snapshot({}) → baca hasil
 
 | Tool | Argumen | Deskripsi |
 |---|---|---|
-| `net_capture_start` | `tabId?`, `urlPattern?` | Mulai rekam request. **Default OFF** — aktifkan di popup. |
+| `net_capture_start` | `tabId?`, `urlPattern?`, `bodies?`, `redact?` | Mulai rekam request. `bodies:true` juga merekam header + payload request/response fetch/XHR (hook MAIN world; hanya request setelah start — reload untuk menangkap call saat load; body maks 100KB; header Authorization/Cookie diredaksi kecuali `redact:false`). **Default OFF** — butuh toggle "Network capture"; `bodies` butuh toggle "Capture body" juga. |
 | `net_capture_stop` | `tabId?` | Berhenti merekam. |
 | `net_capture_get` | `tabId?`, `clear?` | Ambil hasil (method, url, status, durasi). |
 | `net_block` | `enabled`, `patterns[]?` | Blokir request via pola substring URL **hanya di tab grup sesi**. `patterns` wajib saat `enabled: true`. Diterapkan lewat session rule `declarativeNetRequest` ber-`tabIds`; hilang bersama grup. |

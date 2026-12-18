@@ -598,7 +598,7 @@ export async function storage_set(
 
 export async function net_capture_start(
   ctx: Ctx,
-  args: { tabId?: number; urlPattern?: string },
+  args: { tabId?: number; urlPattern?: string; bodies?: boolean; redact?: boolean },
 ): Promise<unknown> {
   const id = await guard(ctx, args.tabId);
   const r = await call(ctx, "net.captureStart", { ...args, tabId: id });

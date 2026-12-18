@@ -162,7 +162,11 @@ async function reconnect(): Promise<void> {
   else toast("Gagal terhubung — lihat pesan di atas");
 }
 
-function renderToggles(js: boolean, net: boolean): void {
+function renderToggles(js: boolean, net: boolean, body: boolean): void {
+  ($("tgl-body") as HTMLInputElement).checked = body;
+  const tagBody = $("tag-body");
+  tagBody.textContent = body ? "ON" : "OFF";
+  tagBody.className = `pill-tag ${body ? "on" : "off"}`;
   ($("tgl-js") as HTMLInputElement).checked = js;
   ($("tgl-net") as HTMLInputElement).checked = net;
   const tagJs = $("tag-js");
@@ -318,7 +322,7 @@ function diagText(payload: DiagPayload | null): string {
 async function init(): Promise<void> {
   $("version").textContent = `v${chrome.runtime.getManifest().version}`;
   const s = await loadSettings();
-  renderToggles(s.jsEvalEnabled, s.netCaptureEnabled);
+  renderToggles(s.jsEvalEnabled, s.netCaptureEnabled, s.netBodiesEnabled);
   await refreshConnection();
   await renderSites(s.blockedSites);
   await renderLog();
@@ -348,15 +352,22 @@ async function init(): Promise<void> {
     const on = (ev.target as HTMLInputElement).checked;
     await saveSettings({ jsEvalEnabled: on });
     const cur = await loadSettings();
-    renderToggles(cur.jsEvalEnabled, cur.netCaptureEnabled);
+    renderToggles(cur.jsEvalEnabled, cur.netCaptureEnabled, cur.netBodiesEnabled);
     toast(`JS eval ${on ? "diaktifkan" : "dimatikan"}`);
   });
   $("tgl-net").addEventListener("change", async (ev) => {
     const on = (ev.target as HTMLInputElement).checked;
     await saveSettings({ netCaptureEnabled: on });
     const cur = await loadSettings();
-    renderToggles(cur.jsEvalEnabled, cur.netCaptureEnabled);
+    renderToggles(cur.jsEvalEnabled, cur.netCaptureEnabled, cur.netBodiesEnabled);
     toast(`Network capture ${on ? "diaktifkan" : "dimatikan"}`);
+  });
+  $("tgl-body").addEventListener("change", async (ev) => {
+    const on = (ev.target as HTMLInputElement).checked;
+    await saveSettings({ netBodiesEnabled: on });
+    const cur = await loadSettings();
+    renderToggles(cur.jsEvalEnabled, cur.netCaptureEnabled, cur.netBodiesEnabled);
+    toast(`Capture body ${on ? "diaktifkan" : "dimatikan"}`);
   });
   $("btn-clear").addEventListener("click", async () => {
     await chrome.storage.local.set({ activityLog: [] });

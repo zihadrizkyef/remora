@@ -20,6 +20,7 @@ Remora memberi agent AI kendali besar atas browser user. Risiko utama:
 | Cek `Origin` untuk extension | Jalur `/remora` hanya menerima `Origin: chrome-extension://<id>`. Browser selalu mengirim `Origin` dan halaman web tidak bisa memalsukannya, jadi situs mana pun (termasuk `http://localhost`) ditolak (4403). Opsional: `extensionIds` di config membatasi ke id tertentu. Tidak ada token yang perlu disalin user. |
 | Token internal antar-proses | Dibuat otomatis di config file (48-hex), hanya untuk proses MCP lain yang attach ke `/remora-control`; dikirim lewat subprotocol WebSocket, bukan URL. Koneksi dengan `Origin` browser atau token salah ditolak (4401). |
 | JS eval default OFF | `evaluate_js` ditolak `NOT_ALLOWED` sampai user mengaktifkan toggle di popup. |
+| Capture body default OFF | `net_capture_start { bodies:true }` ditolak `NOT_ALLOWED` sampai toggle "Capture body" aktif. Payload bisa memuat token/PII; header sensitif diredaksi secara default. |
 | Network capture default OFF | Sama untuk `net_capture_*`. |
 | Kill-switch per-site | Origin yang diblokir menolak SEMUA aksi agent (`SITE_BLOCKED`). |
 | Audit log | Semua `activity.show` tercatat di popup (50 terakhir) — user bisa melihat apa yang agent lakukan. |

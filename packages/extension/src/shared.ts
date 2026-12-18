@@ -7,6 +7,7 @@ export interface RemoraSettings {
   port: number;
   jsEvalEnabled: boolean;
   netCaptureEnabled: boolean;
+  netBodiesEnabled: boolean;
   blockedSites: string[];
 }
 
@@ -14,6 +15,7 @@ export const DEFAULT_SETTINGS: RemoraSettings = {
   port: 47291,
   jsEvalEnabled: false,
   netCaptureEnabled: false,
+  netBodiesEnabled: false,
   blockedSites: [],
 };
 
@@ -23,6 +25,7 @@ export async function loadSettings(): Promise<RemoraSettings> {
     port: Number(stored.port) > 0 ? Number(stored.port) : DEFAULT_SETTINGS.port,
     jsEvalEnabled: stored.jsEvalEnabled === true,
     netCaptureEnabled: stored.netCaptureEnabled === true,
+    netBodiesEnabled: stored.netBodiesEnabled === true,
     blockedSites: Array.isArray(stored.blockedSites) ? stored.blockedSites : [],
   };
 }

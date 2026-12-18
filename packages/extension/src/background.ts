@@ -74,6 +74,7 @@ let reconnectDelayMs = 1000;
 let settingsPort = DEFAULT_WS_PORT;
 let jsEvalEnabled = false;
 let netCaptureEnabled = false;
+let netBodiesEnabled = false;
 let blockedSites: string[] = [];
 /** Stable per Chrome profile; lets the hub tell a worker restart from a new profile. */
 let instanceId = "";
@@ -92,7 +93,47 @@ async function currentFocused(): Promise<boolean> {
   return win?.focused === true;
 }
 
-const capturingTabs = new Map<number, { pattern?: string; entries: NetEntry[] }>();
+interface BodyEntry {
+  via: string;
+  method: string;
+  url: string;
+  status?: number;
+  requestHeaders?: Record<string, string>;
+  requestBody?: string;
+  responseHeaders?: Record<string, string>;
+  responseBody?: string;
+  error?: string;
+  startedAt?: number;
+  durationMs?: number;
+}
+const capturingTabs = new Map<number, { pattern?: string; entries: NetEntry[]; bodies?: BodyEntry[]; redact?: boolean }>();
+const SENSITIVE_HEADER = /^(authorization|proxy-authorization|cookie|set-cookie|x-api-key|x-auth-token|x-csrf-token)$/i;
+
+function redactHeaders(h: Record<string, string> | undefined): Record<string, string> | undefined {
+  if (!h) return h;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(h)) out[k] = SENSITIVE_HEADER.test(k) ? "[redacted]" : v;
+  return out;
+}
+
+const BODY_HOOK_IDS = ["remora-net-hook", "remora-net-relay"];
+
+/** The MAIN-world hook is registered only while at least one tab captures bodies. */
+async function syncBodyHooks(): Promise<void> {
+  const want = [...capturingTabs.values()].some((c) => c.bodies);
+  const existing = await chrome.scripting.getRegisteredContentScripts({ ids: BODY_HOOK_IDS }).catch(() => []);
+  if (!want) {
+    if (existing.length) await chrome.scripting.unregisterContentScripts({ ids: BODY_HOOK_IDS }).catch(() => undefined);
+    return;
+  }
+  if (existing.length === BODY_HOOK_IDS.length) return;
+  if (existing.length) await chrome.scripting.unregisterContentScripts({ ids: BODY_HOOK_IDS }).catch(() => undefined);
+  const base = { matches: ["http://*/*", "https://*/*"], runAt: "document_start" as const, allFrames: true, persistAcrossSessions: false };
+  await chrome.scripting.registerContentScripts([
+    { ...base, id: BODY_HOOK_IDS[0]!, js: ["hook.js"], world: "MAIN" as const },
+    { ...base, id: BODY_HOOK_IDS[1]!, js: ["relay.js"], world: "ISOLATED" as const },
+  ]);
+}
 const completedAt = new Map<string, number>();
 /** Tabs an agent has addressed, so their close/navigation is reported only to the hub. */
 const agentTabs = new Map<number, string>();
@@ -109,6 +150,7 @@ async function refreshSettings(): Promise<void> {
   settingsPort = s.port;
   jsEvalEnabled = s.jsEvalEnabled;
   netCaptureEnabled = s.netCaptureEnabled;
+  netBodiesEnabled = s.netBodiesEnabled;
   blockedSites = s.blockedSites;
 }
 
@@ -160,6 +202,7 @@ chrome.runtime.onSuspend.addListener(() => {
 
 chrome.tabs.onRemoved.addListener((tabId) => {
   capturingTabs.delete(tabId);
+  void syncBodyHooks();
   const agentId = agentTabs.get(tabId);
   agentTabs.delete(tabId);
   if (agentId) sendEvent("tab_closed", { tabId, agentId });
@@ -213,6 +256,7 @@ chrome.tabGroups.onRemoved.addListener((group) => {
 function revokeTab(tabId: number): void {
   agentTabs.delete(tabId);
   capturingTabs.delete(tabId);
+  void syncBodyHooks();
   recentActivity.delete(tabId);
   clearTabBadge(tabId).catch(() => undefined);
   void chrome.tabs.sendMessage(tabId, { type: "remora:release" }).catch(() => undefined);
@@ -236,6 +280,20 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       sendResponse(connStatus());
     })();
     return true;
+  }
+  if (type === "remora:netbody") {
+    const tabId = _sender.tab?.id;
+    const cap = tabId !== undefined ? capturingTabs.get(tabId) : undefined;
+    const e = (msg as { entry?: BodyEntry }).entry;
+    if (cap?.bodies && e && typeof e.url === "string" && (!cap.pattern || e.url.includes(cap.pattern))) {
+      if (cap.redact !== false) {
+        e.requestHeaders = redactHeaders(e.requestHeaders);
+        e.responseHeaders = redactHeaders(e.responseHeaders);
+      }
+      cap.bodies.push(e);
+      if (cap.bodies.length > 300) cap.bodies.splice(0, cap.bodies.length - 300);
+    }
+    return false;
   }
   if (type === "remora:ready") {
     // A fresh page in a tab the agent touched <8s ago (e.g. right after
@@ -943,7 +1001,6 @@ const CONTENT_METHODS = new Set([
   "clipboard.copyFrom",
   "clipboard.pasteTo",
   "wait.for",
-  "evaluate",
   "storage.get",
   "storage.set",
   "upload.begin",
@@ -957,9 +1014,6 @@ async function dispatch(method: string, params: Params, agentId: string): Promis
   if (CONTENT_METHODS.has(method)) {
     const tab = await resolveTab(agentId, params.tabId as number | undefined);
     await guardSite(tab);
-    if (method === "evaluate" && !jsEvalEnabled) {
-      throw wireError("NOT_ALLOWED", "JS eval is disabled; enable it in the Remora popup");
-    }
     if (!supportsContentScript(tab.url)) {
       throw wireError("NO_CONTENT_SCRIPT", "this page cannot be automated (browser-internal page)");
     }
@@ -967,6 +1021,16 @@ async function dispatch(method: string, params: Params, agentId: string): Promis
   }
 
   switch (method) {
+    case "evaluate": {
+      if (!jsEvalEnabled) throw wireError("NOT_ALLOWED", "JS eval is disabled; enable it in the Remora popup");
+      const tab = await resolveTab(agentId, params.tabId as number | undefined);
+      await guardSite(tab);
+      if (!supportsContentScript(tab.url)) {
+        throw wireError("NO_CONTENT_SCRIPT", "this page cannot be automated (browser-internal page)");
+      }
+      return evaluateInPage(tab.id!, String(params.expression ?? ""), Math.min(Number(params.timeoutMs) || 10_000, 30_000));
+    }
+
     // -- tabs ---------------------------------------------------------------
     case "tabs.list": {
       const { visible } = visibleTabs(await chrome.tabs.query({}), agentId, await loadGroups());
@@ -1181,23 +1245,40 @@ async function dispatch(method: string, params: Params, agentId: string): Promis
         throw wireError("NOT_ALLOWED", "network capture is disabled; enable it in the Remora popup");
       }
       const tab = await resolveTab(agentId, params.tabId as number | undefined);
+      const bodies = params.bodies === true;
+      if (bodies && !netBodiesEnabled) {
+        throw wireError("NOT_ALLOWED", "body capture is disabled; enable 'Capture body' in the Remora popup");
+      }
       capturingTabs.set(tab.id!, {
         pattern: params.urlPattern as string | undefined,
         entries: [],
+        bodies: bodies ? [] : undefined,
+        redact: params.redact !== false,
       });
-      return { capturing: tab.id };
+      if (bodies) {
+        await syncBodyHooks();
+        // Cover the already-loaded page; later loads get the registered scripts.
+        await chrome.scripting.executeScript({ target: { tabId: tab.id!, allFrames: true }, files: ["relay.js"] }).catch(() => undefined);
+        await chrome.scripting.executeScript({ target: { tabId: tab.id!, allFrames: true }, files: ["hook.js"], world: "MAIN" }).catch(() => undefined);
+      }
+      return { capturing: tab.id, bodies };
     }
     case "net.captureStop": {
       const tab = await resolveTab(agentId, params.tabId as number | undefined);
       capturingTabs.delete(tab.id!);
+      await syncBodyHooks();
       return { stopped: tab.id };
     }
     case "net.captureGet": {
       const tab = await resolveTab(agentId, params.tabId as number | undefined);
       const cap = capturingTabs.get(tab.id!);
       const entries = cap?.entries.slice(-500) ?? [];
-      if (params.clear === true && cap) cap.entries = [];
-      return { entries, capturing: !!cap };
+      const bodies = cap?.bodies?.slice(-200);
+      if (params.clear === true && cap) {
+        cap.entries = [];
+        if (cap.bodies) cap.bodies = [];
+      }
+      return bodies ? { entries, bodies, capturing: !!cap } : { entries, capturing: !!cap };
     }
     case "net.block": {
       const g = await requireGroup(agentId);
@@ -1336,6 +1417,50 @@ async function screenshotTab(tab: chrome.tabs.Tab, params: Params): Promise<unkn
     width: 0,
     height: 0,
   };
+}
+
+/**
+ * MAIN-world evaluation via scripting.executeScript: the extension's own CSP
+ * forbids eval, but the page world is bound only by the page's CSP.
+ */
+async function evaluateInPage(tabId: number, expression: string, timeoutMs: number): Promise<unknown> {
+  const run = chrome.scripting.executeScript({
+    target: { tabId },
+    world: "MAIN",
+    args: [expression],
+    func: async (expr: string) => {
+      try {
+        const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+        let fn;
+        try {
+          fn = new AsyncFunction(`return (${expr});`);
+        } catch {
+          fn = new AsyncFunction(expr);
+        }
+        const v = await fn();
+        let value: unknown = null;
+        try {
+          value = JSON.parse(JSON.stringify(v) ?? "null");
+        } catch {
+          value = String(v);
+        }
+        return { value, type: typeof v };
+      } catch (e) {
+        return { error: e instanceof Error ? e.message : String(e) };
+      }
+    },
+  });
+  const timeout = new Promise<never>((_, reject) =>
+    setTimeout(() => reject(wireError("TIMEOUT", `evaluate timed out after ${timeoutMs}ms`)), timeoutMs),
+  );
+  const [res] = await Promise.race([run, timeout]);
+  const out = res?.result as { value?: unknown; type?: string; error?: string } | undefined;
+  if (!out) throw wireError("INTERNAL", "evaluate returned no result");
+  if (out.error) {
+    const csp = /Content Security Policy|unsafe-eval/i.test(out.error);
+    throw wireError("EVAL_FAILED", csp ? `${out.error} (the page's CSP blocks eval; use query/page_text/storage_get instead)` : out.error);
+  }
+  return { value: out.value, type: out.type };
 }
 
 // ---------------------------------------------------------------------------
